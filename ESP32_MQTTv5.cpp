@@ -1038,8 +1038,14 @@ bool ESP32_MQTTv5::connect(const String &clientId, const String &username,
         readByte();
       continue;
     }
-    if (remLen > 0)
-      readBytes(_buffer, remLen);
+    if (remLen > 0) {
+      int got = readBytes(_buffer, remLen);
+      if (got != remLen) {
+        disconnect();
+        notifyError(MALFORMED_PACKET, "Truncated control packet payload");
+        return false;
+      }
+    }
 
     if (ptype == MQTT_AUTH) {
       MQTTReasonCode authReason =
@@ -1409,10 +1415,8 @@ bool ESP32_MQTTv5::parseIncoming() {
       }
       lenBuf[lenBytes] = (uint8_t)b;
     } while ((lenBuf[lenBytes++] & 0x80) && lenBytes < 4);
-    int remLen;
-    decodeLength(lenBuf, remLen);
-
-    if (remLen < 0) {
+    int remLen = 0;
+    if (decodeLength(lenBuf, remLen, lenBytes) <= 0 || remLen < 0) {
       notifyError(MALFORMED_PACKET, "Bad remaining length");
       return false;
     }

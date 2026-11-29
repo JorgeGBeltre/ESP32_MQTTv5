@@ -398,6 +398,11 @@ The backend provides a scalable architecture for managing multiple devices simul
 
 ## Changelog
 
+### v1.0.9
+- Verified full byte count (`got == remLen`) after `readBytes(_buffer, remLen)` during `connect()` handshake (`CONNACK` / `AUTH`) so truncated socket reads never parse stale `_buffer` contents.
+- Initialized `remLen = 0` and checked `decodeLength(lenBuf, remLen, lenBytes) <= 0` in `parseIncoming()` before packet sizing, preventing uninitialized `remLen` use on malformed 4-byte continuation headers.
+- Synchronized `ESP32_MQTTV5_VERSION` (`ESP32_MQTTv5.h`), `library.properties`, and `library.json` to `1.0.9`.
+
 ### v1.0.8
 - Bounded `decodeLength(const uint8_t *buf, uint32_t &value, int maxLen)` against caller buffer bounds (`i >= maxLen` returns `-1`), verified complete `CONNACK` remaining-length continuation reads before decoding in `connect()`, and moved `resetSession()` ahead of `CONNACK` property parsing so broker-negotiated `_serverMaxPacketSize` and `_serverTopicAliasMaximum` limits are preserved on clean-start connections.
 - Added PlatformIO `library.json` manifest and synchronized `ESP32_MQTTV5_VERSION` (`ESP32_MQTTv5.h`) and `library.properties` to `"1.0.8"`.

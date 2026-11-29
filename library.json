@@ -1,6 +1,6 @@
 {
   "name": "ESP32_MQTTv5",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Full MQTT 5.0 client library for ESP32 with properties, reason codes, topic aliases, shared subscriptions, AUTH, and bounded zero-fragmentation buffers.",
   "keywords": [
     "mqtt",

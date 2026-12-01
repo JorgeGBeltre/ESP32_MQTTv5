@@ -398,6 +398,11 @@ The backend provides a scalable architecture for managing multiple devices simul
 
 ## Changelog
 
+### v1.0.10
+- Prevented TCP stream desynchronization in `parseIncoming()`: closes the transport socket and transitions to `STATE_DISCONNECTED` whenever remaining-length decoding fails, a payload read is truncated (`got != remLen`), or an oversized packet (`remLen > 65535` or incomplete drain) cannot be fully consumed from the socket.
+- Bounded dynamic inbound buffer growth with `MQTT_MAX_PACKET_SIZE` (`32768` bytes by default) and restored `_desiredBufferSize` to `_baseBufferSize` across session resets so temporary large-frame allocations do not stay pinned permanently.
+- Synchronized `ESP32_MQTTV5_VERSION` (`ESP32_MQTTv5.h`), `library.properties`, and `library.json` to `1.0.10`.
+
 ### v1.0.9
 - Verified full byte count (`got == remLen`) after `readBytes(_buffer, remLen)` during `connect()` handshake (`CONNACK` / `AUTH`) so truncated socket reads never parse stale `_buffer` contents.
 - Initialized `remLen = 0` and checked `decodeLength(lenBuf, remLen, lenBytes) <= 0` in `parseIncoming()` before packet sizing, preventing uninitialized `remLen` use on malformed 4-byte continuation headers.

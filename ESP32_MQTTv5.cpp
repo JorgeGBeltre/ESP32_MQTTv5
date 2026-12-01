@@ -518,6 +518,7 @@ ESP32_MQTTv5::ESP32_MQTTv5()
       _serverTopicAliasMaximum(0), _outAliasCount(0), _nextAliasId(1),
       _buffer(nullptr), _bufferSize(0),
       _desiredBufferSize(MQTT_DEFAULT_BUFFER_SIZE),
+      _baseBufferSize(MQTT_DEFAULT_BUFFER_SIZE),
       _txBuffer(nullptr), _txBufferSize(0),
       _allowDynamicBufferResize(true), _readTimeoutMs(2000), _qos2OutCount(0),
       _qos2InCount(0), _autoReconnect(false), _reconnectInitialDelay(1000),
@@ -563,7 +564,8 @@ void ESP32_MQTTv5::begin(WiFiClient &client, const char *host, uint16_t port) {
 }
 
 void ESP32_MQTTv5::setBufferSize(uint16_t size) {
-  _desiredBufferSize = (size < 32) ? 32 : size;
+  _baseBufferSize = (size < 32) ? 32 : size;
+  _desiredBufferSize = _baseBufferSize;
 }
 
 void ESP32_MQTTv5::setKeepAlive(uint16_t s) { _keepAlive = s; }
@@ -761,6 +763,7 @@ void ESP32_MQTTv5::resetSession() {
   _serverTopicAliasMaximum = 0;
   _serverMaxPacketSize = 0;
   _qos2InCount = 0;
+  _desiredBufferSize = _baseBufferSize;
 
   for (uint8_t i = 0; i < _qos2OutCount; ++i) {
     if (_qos2Out[i].pubPacket) {
@@ -1411,6 +1414,10 @@ bool ESP32_MQTTv5::parseIncoming() {
       }
       if (b < 0) {
         notifyError(MALFORMED_PACKET, "Timeout reading packet length");
+        disconnectTransport();
+        _state = STATE_DISCONNECTED;
+        if (_disconnectCallback)
+          _disconnectCallback(MALFORMED_PACKET);
         return false;
       }
       lenBuf[lenBytes] = (uint8_t)b;
@@ -1418,16 +1425,25 @@ bool ESP32_MQTTv5::parseIncoming() {
     int remLen = 0;
     if (decodeLength(lenBuf, remLen, lenBytes) <= 0 || remLen < 0) {
       notifyError(MALFORMED_PACKET, "Bad remaining length");
+      disconnectTransport();
+      _state = STATE_DISCONNECTED;
+      if (_disconnectCallback)
+        _disconnectCallback(MALFORMED_PACKET);
       return false;
     }
 
     if ((int)remLen > _bufferSize) {
-      if (_allowDynamicBufferResize && remLen <= (65535 - 512)) {
+      const int maxAllowed = (MQTT_MAX_PACKET_SIZE < (65535 - 512))
+                                 ? MQTT_MAX_PACKET_SIZE
+                                 : (65535 - 512);
+      if (_allowDynamicBufferResize && remLen <= maxAllowed) {
         int newSize = remLen + 512;
         if (newSize > 65535)
           newSize = 65535;
+        uint16_t prevDesired = _desiredBufferSize;
         _desiredBufferSize = (uint16_t)newSize;
         if (!allocBuffer() || (int)remLen > _bufferSize) {
+          _desiredBufferSize = prevDesired;
           int drain = remLen;
           while (drain > 0) {
             uint8_t tmp[64];
@@ -1438,10 +1454,25 @@ bool ESP32_MQTTv5::parseIncoming() {
             drain -= got;
           }
           notifyError(UNSPECIFIED_ERROR, "Dynamic buffer resize failed");
+          if (drain > 0) {
+            disconnectTransport();
+            _state = STATE_DISCONNECTED;
+            if (_disconnectCallback)
+              _disconnectCallback(UNSPECIFIED_ERROR);
+            return false;
+          }
           return true;
         }
 
       } else {
+        if (remLen > 65535) {
+          notifyError(PACKET_TOO_LARGE, "Incoming packet exceeds max limit");
+          disconnectTransport();
+          _state = STATE_DISCONNECTED;
+          if (_disconnectCallback)
+            _disconnectCallback(PACKET_TOO_LARGE);
+          return false;
+        }
         int drain = remLen;
         while (drain > 0) {
           uint8_t tmp[64];
@@ -1452,6 +1483,13 @@ bool ESP32_MQTTv5::parseIncoming() {
           drain -= got;
         }
         notifyError(PACKET_TOO_LARGE, "Incoming packet exceeds buffer");
+        if (drain > 0) {
+          disconnectTransport();
+          _state = STATE_DISCONNECTED;
+          if (_disconnectCallback)
+            _disconnectCallback(PACKET_TOO_LARGE);
+          return false;
+        }
         return true;
       }
     }
@@ -1460,6 +1498,10 @@ bool ESP32_MQTTv5::parseIncoming() {
       int got = readBytes(_buffer, remLen);
       if (got != remLen) {
         notifyError(MALFORMED_PACKET, "Incomplete packet");
+        disconnectTransport();
+        _state = STATE_DISCONNECTED;
+        if (_disconnectCallback)
+          _disconnectCallback(MALFORMED_PACKET);
         return false;
       }
     }

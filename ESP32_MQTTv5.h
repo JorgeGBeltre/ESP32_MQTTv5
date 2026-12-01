@@ -1,6 +1,6 @@
 #ifndef ESP32_MQTTV5_H
 #define ESP32_MQTTV5_H
-#define ESP32_MQTTV5_VERSION "1.0.9"
+#define ESP32_MQTTV5_VERSION "1.0.10"
 
 #include <WiFi.h>
 #include <functional>
@@ -27,6 +27,10 @@
 
 #ifndef MQTT_MAX_AUTO_BUFFER_SIZE
 #define MQTT_MAX_AUTO_BUFFER_SIZE 8192
+#endif
+
+#ifndef MQTT_MAX_PACKET_SIZE
+#define MQTT_MAX_PACKET_SIZE 32768
 #endif
 
 #ifndef MQTT_QOS2_RETRY_MS
@@ -367,6 +371,7 @@ private:
   uint8_t *_buffer;
   uint16_t _bufferSize;
   uint16_t _desiredBufferSize;
+  uint16_t _baseBufferSize;
   uint8_t *_txBuffer;
   uint16_t _txBufferSize;
 

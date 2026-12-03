@@ -363,7 +363,10 @@ Example:
 
 ## Backend Implementation
 
-To use MQTTOTA in your project, you'll need an MQTT/MQTTS/MQTTv5.0 server to manage OTA updates. You can implement your own backend using our reference repository:
+To use `ESP32_MQTTv5` and `MQTTOTAv5` in production, you can connect directly to the unified VESIS IoT Platform backend or implement your own server using our reference repositories:
+
+**Unified Full-Stack IoT Platform & Embedded MQTT 5.0 Broker**
+- **Backend & Embedded Broker (`IoT.Api`):** [github.com/JorgeGBeltre/IoT.Api](https://github.com/JorgeGBeltre/IoT.Api) — .NET 8 Clean Architecture backend with an embedded multi-tenant MQTT 3.1.1 / 5.0 broker (`:1883` / `:8883` TLS), `UserProperty` `ApiKey` + `ChipId` authentication, per-device topic ACLs, `CONNACK`/`DISCONNECT` `ReasonString` (`0x87`), and signed chunked OTA (`ota/<ChipID>`), paired with **[IoT.Front](https://github.com/JorgeGBeltre/IoT.Front)** (web console) and **[IoT.App](https://github.com/JorgeGBeltre/IoT.App)** (Flutter mobile app).
 
 **MQTT/MQTTS/MQTTv5.0 Broker support OTA Updates**
 - **Repository:** [github.com/Ruben890/Mqtt-Broker](https://github.com/Ruben890/Mqtt-Broker)
@@ -441,6 +444,7 @@ The backend provides a scalable architecture for managing multiple devices simul
 ##  Broker Compatibility
 
 Tested with:
+- **[IoT.Api Embedded MQTT 5.0 Broker](https://github.com/JorgeGBeltre/IoT.Api)** (`MQTTnet.Server` `:1883` / `:8883` TLS with MQTT 5.0 `UserProperties`, `ReasonString`, LWT `WillDelay`, and per-device `ApiKey` ACLs)
 - [Mosquitto](https://mosquitto.org/) 2.0+ (with MQTT 5.0 enabled)
 - [EMQX](https://www.emqx.com/) 5.0+
 - [HiveMQ Cloud](https://www.hivemq.com/) (MQTT 5.0 plan)
